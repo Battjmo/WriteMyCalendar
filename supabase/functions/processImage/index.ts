@@ -6,12 +6,17 @@
 import "https://esm.sh/@supabase/functions-js/src/edge-runtime.d.ts";
 import OpenAI from "npm:openai";
 
-//TODO MAKE PROMPT FOR CALENDAR SAY THAT THE DATE WILL INCLUDES SLASHES
+// Placeholders filled in per request: {{TZ}} (IANA timezone) and {{TODAY}} (YYYY-MM-DD, the user's local date).
+const CALENDAR_CONTEXT =
+  "Today's date is {{TODAY}}. If the date on the card has no year, use the year that puts it closest to today. ";
+
 const prompts: { [key: string]: string } = {
   googleCalendar:
-    "I have attached a notecard with my schedule for today on it. The date is in the top right corner. The schedule is left-aligned. Each line contains a start and end time, separated by a hyper, then a colon, then the task assigned to that time. Lines with mistakes are scribbled out. Please create the JSON object or objects that would be required to populate a Google Calendar, for the date provided, with this schedule. Don't include anything other than the JSON object. Each event should include a summary, start time object with a datetime and the Los Angeles timezone, and an end time object with same.",
+    CALENDAR_CONTEXT +
+    "I have attached a notecard with my schedule for today on it. The date is in the top right corner. The schedule is left-aligned. Each line contains a start and end time, separated by a hyphen, then a colon, then the task assigned to that time. Lines with mistakes are scribbled out. Please create the JSON object or objects that would be required to populate a Google Calendar, for the date provided, with this schedule. Don't include anything other than the JSON object. Each event should include a summary, a start object with a dateTime (ISO 8601, no UTC offset) and timeZone \"{{TZ}}\", and an end object with the same.",
   appleCalendar:
-    "I have attached a notecard with my schedule for today on it. The date is in the top right corner. The schedule is left-aligned. Each line contains a start and end time, separated by a hyper, then a colon, then the task assigned to that time. Lines with mistakes are scribbled out. Please create the JSON object or objects that would be required to populate an Apple Calendar, for the date provided, with this schedule. Don't include anything other than the JSON object. Each event should include a title, startDate, and endDate in ISO 8601 format with the Los Angeles timezone.",
+    CALENDAR_CONTEXT +
+    "I have attached a notecard with my schedule for today on it. The date is in the top right corner. The schedule is left-aligned. Each line contains a start and end time, separated by a hyphen, then a colon, then the task assigned to that time. Lines with mistakes are scribbled out. Please create the JSON object or objects that would be required to populate an Apple Calendar, for the date provided, with this schedule. Don't include anything other than the JSON object. Each event should include a title, startDate, and endDate in ISO 8601 format without a UTC offset (the times are local to the {{TZ}} timezone).",
   googleText:
     "I have attached a photo of a piece of paper with some handwritten notes on it. Please create the JSON Object or objects that would be required to create a text document in Google Drive and populate it with this information using the Google Drive API. The first line of the note should be used as the name of the document. Do not include that line in the body. Also always return the body as a string, not an object. Don't include anything other than the JSON object.",
   appleNotes:
@@ -19,70 +24,72 @@ const prompts: { [key: string]: string } = {
 };
 
 const defaultPrompt = prompts.googleCalendar;
+const JSON_HEADERS = { "Content-Type": "application/json" };
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
+}
+
+// The model usually wraps its answer in a ```json fence, but not always.
+function extractJson(content: string) {
+  const fenced = content.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  return JSON.parse((fenced ? fenced[1] : content).trim());
+}
 
 Deno.serve(async (req) => {
-  const { photo, mode, authMethod } = await req.json();
-  //upload the image
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "Invalid request body" }, 400);
+  }
+  const { photo, mode, authMethod, timezone, today } = body ?? {};
+  if (!photo || typeof photo !== "string") {
+    return json({ error: "No photo provided" }, 400);
+  }
 
-  const promptKey = `${authMethod}${
-    mode.charAt(0).toUpperCase() + mode.slice(1)
-  }`;
-  const prompt = prompts[promptKey] || defaultPrompt;
-  console.log("🚀 ~ Deno.serve ~ mode:", mode, "authMethod:", authMethod);
-
-  // Determine the response format based on the authMethod
-  const isAppleFormat = authMethod === "apple";
+  const promptKey =
+    typeof mode === "string" && mode
+      ? `${authMethod}${mode.charAt(0).toUpperCase()}${mode.slice(1)}`
+      : "";
+  const prompt = (prompts[promptKey] || defaultPrompt)
+    .replaceAll("{{TZ}}", timezone || "America/Los_Angeles")
+    .replaceAll("{{TODAY}}", today || new Date().toISOString().slice(0, 10));
+  console.log("mode:", mode, "authMethod:", authMethod);
 
   const openai = new OpenAI({
     apiKey: Deno.env.get("OPENAI_API_KEY"),
   });
-  let openAIResponse = null;
-  if (openai && photo) {
-    try {
-      const response = await openai.chat.completions.create({
-        model: "gpt-4o",
-        max_tokens: 4096,
-        messages: [
-          {
-            role: "user",
-            content: [
-              {
-                type: "text",
-                text: prompt,
-              },
-              {
-                type: "image_url",
-                image_url: {
-                  url: "data:image/jpeg;base64," + photo,
-                },
-              },
-            ],
-          },
-        ],
-      });
-      console.log("🚀 ~ Deno.serve ~ response:", response);
-      const content = response?.choices[0]?.message?.content;
-      if (content) {
-        try {
-          openAIResponse = (await JSON.parse(content.slice(8, -3))) || "";
-        } catch (parseError) {
-          console.error("openai parse error: ", parseError);
-        }
-        console.log("openai response: ", openAIResponse);
-      }
-    } catch (error) {
-      console.error("openai error: ", error);
-      return new Response(JSON.stringify({ error: error.message }), {
-        status: 500,
-      });
-    }
-  }
 
-  return new Response(JSON.stringify(openAIResponse), {
-    status: 200,
-    statusText: "success",
-    headers: {
-      "Content-Type": "application/json",
-    },
-  });
+  try {
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      max_tokens: 4096,
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: prompt },
+            {
+              type: "image_url",
+              image_url: { url: "data:image/jpeg;base64," + photo },
+            },
+          ],
+        },
+      ],
+    });
+    const content = response?.choices[0]?.message?.content;
+    if (!content) {
+      return json({ error: "The model returned nothing" }, 502);
+    }
+    try {
+      return json(extractJson(content));
+    } catch (parseError) {
+      console.error("openai parse error: ", parseError);
+      return json({ error: "Couldn't read that card. Try again." }, 422);
+    }
+  } catch (error) {
+    console.error("openai error: ", error);
+    return json({ error: "Couldn't process the image. Try again." }, 502);
+  }
 });

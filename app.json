@@ -10,6 +10,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.bacheeze.writemycalendar",
+      "infoPlist": { "ITSAppUsesNonExemptEncryption": false },
       "googleServicesFile": "./client_270439132368-f7pvhr8e4hi7e5i9ef8oh2ji6rrofic5.apps.googleusercontent.com.plist"
     },
     "android": {
@@ -17,10 +18,7 @@
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "permissions": [
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO"
-      ],
+      "permissions": ["android.permission.CAMERA"],
       "package": "com.bacheeze.writemycalendar"
     },
     "web": {
@@ -33,8 +31,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow $(PRODUCT_NAME) to access your camera",
-          "recordAudioAndroid": true
+          "cameraPermission": "Allow $(PRODUCT_NAME) to access your camera so you can photograph your handwritten schedule.",
+          "recordAudioAndroid": false
         }
       ],
       ["@react-native-google-signin/google-signin"],

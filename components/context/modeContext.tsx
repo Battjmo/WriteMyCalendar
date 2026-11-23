@@ -1,43 +1,63 @@
-// ModeContext.js
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import React, { createContext, useContext, useReducer, useEffect } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useReducer,
+} from "react";
 
-const ModeContext = createContext("calendar");
+export type Mode = "calendar" | "text";
 
-const initialState = {
-  mode: "calendar",
-};
-
-interface Props {
-  children: React.ReactNode;
+interface ModeState {
+  mode: Mode;
 }
 
-const modeReducer = (state: any, action: any) => {
+type ModeAction = { type: "CHANGE_MODE"; payload: Mode };
+
+interface ModeContextValue {
+  state: ModeState;
+  dispatch: (action: ModeAction) => void;
+}
+
+const initialState: ModeState = { mode: "calendar" };
+
+const ModeContext = createContext<ModeContextValue>({
+  state: initialState,
+  dispatch: () => {},
+});
+
+const modeReducer = (state: ModeState, action: ModeAction): ModeState => {
   switch (action.type) {
     case "CHANGE_MODE":
-      return {
-        ...state,
-        mode: action.payload,
-      };
+      return { ...state, mode: action.payload };
     default:
       return state;
   }
 };
 
-export const ModeProvider = ({ children }: Props) => {
+export const ModeProvider = ({ children }: { children: React.ReactNode }) => {
+  const [state, rawDispatch] = useReducer(modeReducer, initialState);
+
   useEffect(() => {
-    async function getSavedMode() {
-      const savedMode = await AsyncStorage.getItem("mode");
-      if (savedMode) {
-        dispatch({ type: "CHANGE_MODE", payload: savedMode });
-      }
-    }
-    getSavedMode();
+    AsyncStorage.getItem("mode")
+      .then((saved) => {
+        if (saved === "calendar" || saved === "text") {
+          rawDispatch({ type: "CHANGE_MODE", payload: saved });
+        }
+      })
+      .catch(() => {});
   }, []);
-  const [state, dispatch] = useReducer(modeReducer, initialState);
+
+  // Persist every mode change so the choice survives restarts.
+  const dispatch = useCallback((action: ModeAction) => {
+    if (action.type === "CHANGE_MODE") {
+      AsyncStorage.setItem("mode", action.payload).catch(() => {});
+    }
+    rawDispatch(action);
+  }, []);
 
   return (
-    // @ts-ignore
     <ModeContext.Provider value={{ state, dispatch }}>
       {children}
     </ModeContext.Provider>
