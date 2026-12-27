@@ -1,27 +1,30 @@
-import React from 'react';
-import { ActivityIndicator, StyleSheet } from 'react-native';
-import { ThemedView } from './ThemedView';
-import { ThemedText } from './ThemedText';
+import React from "react";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
-export default function LoadingScreen() {
+export default function LoadingScreen({
+  label = "Reading your handwriting…",
+}: {
+  label?: string;
+}) {
   return (
-    <ThemedView style={styles.container} fullScreen>
-      <ActivityIndicator size="large" color="#0a7ea4" />
-      <ThemedText style={styles.text}>Processing photo...</ThemedText>
-    </ThemedView>
+    <View style={styles.container} accessibilityLiveRegion="polite">
+      <ActivityIndicator size="large" color="#fff" />
+      <Text style={styles.text}>{label}</Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.5)', // Semi-transparent background
+    ...StyleSheet.absoluteFill,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
   },
   text: {
-    marginTop: 20,
-    fontSize: 18,
-    fontWeight: '600',
+    marginTop: 16,
+    fontSize: 17,
+    fontWeight: "600",
+    color: "#fff",
   },
 });

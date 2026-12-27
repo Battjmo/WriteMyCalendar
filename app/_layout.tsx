@@ -9,6 +9,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import "react-native-reanimated";
 import { ModeProvider } from "@/components/context/modeContext";
+import { AuthProvider } from "@/components/context/authContext";
 
 import { useColorScheme } from "@/hooks/useColorScheme";
 
@@ -32,13 +33,17 @@ export default function RootLayout() {
   }
 
   return (
-    <ModeProvider>
-      <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
-        <Stack>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="+not-found" />
-        </Stack>
-      </ThemeProvider>
-    </ModeProvider>
+    <AuthProvider>
+      <ModeProvider>
+        <ThemeProvider
+          value={colorScheme === "dark" ? DarkTheme : DefaultTheme}
+        >
+          <Stack>
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="+not-found" />
+          </Stack>
+        </ThemeProvider>
+      </ModeProvider>
+    </AuthProvider>
   );
 }

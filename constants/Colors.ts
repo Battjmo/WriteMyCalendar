@@ -1,26 +1,29 @@
-/**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
- */
-
-const tintColorLight = '#0a7ea4';
-const tintColorDark = '#fff';
+const tintColorLight = "#2D5BE3";
+const tintColorDark = "#8AA8FF";
 
 export const Colors = {
   light: {
-    text: '#11181C',
-    background: '#fff',
+    text: "#1C1B17",
+    background: "#FAF7F0",
     tint: tintColorLight,
-    icon: '#687076',
-    tabIconDefault: '#687076',
+    icon: "#6F6B60",
+    tabIconDefault: "#6F6B60",
     tabIconSelected: tintColorLight,
+    card: "#FFFFFF",
+    border: "#E4DFD2",
+    danger: "#C0392B",
+    onTint: "#FFFFFF",
   },
   dark: {
-    text: '#ECEDEE',
-    background: '#151718',
+    text: "#F2EFE6",
+    background: "#14130F",
     tint: tintColorDark,
-    icon: '#9BA1A6',
-    tabIconDefault: '#9BA1A6',
+    icon: "#A7A394",
+    tabIconDefault: "#A7A394",
     tabIconSelected: tintColorDark,
+    card: "#1F1E19",
+    border: "#34322A",
+    danger: "#FF6B5B",
+    onTint: "#0B1020",
   },
 };
