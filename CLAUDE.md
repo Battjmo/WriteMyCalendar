@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-WriteMyCalendar turns a photo of a handwritten daily schedule notecard into real calendar events (or a text note). Flow: open the app → sign in with Google or Apple → photograph a notecard in the camera view → the photo is sent to a backend function that asks OpenAI's vision model to transcribe it into structured JSON → the app writes that JSON to the user's Google Calendar (or Google Docs, in "text" mode).
+WriteMyCalendar turns a photo of a handwritten daily schedule notecard into real calendar events (or a text note). Flow: open the app → sign in with Google or Apple → photograph a notecard in the camera view → the photo is sent to a backend function that asks Claude's vision model to transcribe it into structured JSON → the app writes that JSON to the user's Google Calendar (or Google Docs, in "text" mode).
 
 ## Commands
 
@@ -14,7 +14,7 @@ WriteMyCalendar turns a photo of a handwritten daily schedule notecard into real
   - single file: `npx jest components/__tests__/ThemedText-test.tsx`
   - single test by name: `npx jest -t "test name"`
 - `npm run lint` — `expo lint`
-- `npm run edge` — deploy the Supabase edge function (`supabase functions deploy`)
+- `npm run worker` — deploy the Cloudflare Worker in `worker/` (`wrangler deploy`); local dev: `cd worker && npm run dev`
 
 ## Architecture
 
@@ -26,8 +26,8 @@ WriteMyCalendar turns a photo of a handwritten daily schedule notecard into real
 
 **Writing results** (`utils/writers.ts`): `toScheduleEvents`/`toTextNote` normalize the model's JSON (Google- or Apple-shaped); `saveEvents`/`saveNote` dispatch on auth method. Google → Calendar API (`primary` calendar) / Drive API. Apple → on-device calendar via `expo-calendar` (EventKit), and the iOS share sheet for notes (Apple has no Notes API). All throw on failure; the Scan screen shows the message.
 
-**Image processing backend**: `utils/api.ts#processImage` POSTs the photo (plus mode, auth method, device timezone, local date) to `supabase/functions/processImage/index.ts`, a Deno Supabase Edge Function. The URL is hardcoded in `utils/api.ts` (not env-driven; edit it to point at a different Supabase project). It picks a prompt keyed by `${authMethod}${Mode}` (e.g. `googleCalendar`, `appleNotes`), fills in `{{TZ}}`/`{{TODAY}}`, sends photo + prompt to OpenAI `gpt-4o`, and returns the parsed JSON (422 if the output can't be parsed). Requires `OPENAI_API_KEY` as a secret on the Supabase project (not present locally).
+**Image processing backend**: `utils/api.ts#processImage` POSTs the photo (plus mode, auth method, device timezone, local date) to `worker/src/index.ts`, a Cloudflare Worker. The URL is hardcoded in `utils/api.ts` (not env-driven; set it to the workers.dev URL after deploying). It picks a prompt keyed by `${authMethod}${Mode}` (e.g. `googleCalendar`, `appleNotes`), fills in `{{TZ}}`/`{{TODAY}}`, sends photo + prompt to Anthropic's Messages API (`claude-sonnet-5-5`), and returns the parsed JSON (422 if the output can't be parsed). Requires `ANTHROPIC_API_KEY` as a Worker secret (`npx wrangler secret put ANTHROPIC_API_KEY` in `worker/`; `worker/.dev.vars` for local dev).
 
-**Env vars**: `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` are injected per build profile in `eas.json` (development, preview and production all carry them) rather than a local `.env`.
+**Env vars**: `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` are injected per build profile in `eas.json` (development, preview and production all carry them) rather than a local `.env`.
 
 **Path alias**: `@/*` maps to the repo root (`tsconfig.json`), e.g. `@/utils/authUtils`, `@/components/...`.

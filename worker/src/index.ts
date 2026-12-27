@@ -1,11 +1,3 @@
-// Follow this setup guide to integrate the Deno language server with your editor:
-// https://deno.land/manual/getting_started/setup_your_environment
-// This enables autocomplete, go to definition, etc.
-
-// Setup type definitions for built-in Supabase Runtime APIs
-import "https://esm.sh/@supabase/functions-js/src/edge-runtime.d.ts";
-import OpenAI from "npm:openai";
-
 // Placeholders filled in per request: {{TZ}} (IANA timezone) and {{TODAY}} (YYYY-MM-DD, the user's local date).
 const CALENDAR_CONTEXT =
   "Today's date is {{TODAY}}. If the date on the card has no year, use the year that puts it closest to today. ";
@@ -36,60 +28,84 @@ function extractJson(content: string) {
   return JSON.parse((fenced ? fenced[1] : content).trim());
 }
 
-Deno.serve(async (req) => {
-  let body;
-  try {
-    body = await req.json();
-  } catch {
-    return json({ error: "Invalid request body" }, 400);
-  }
-  const { photo, mode, authMethod, timezone, today } = body ?? {};
-  if (!photo || typeof photo !== "string") {
-    return json({ error: "No photo provided" }, 400);
-  }
+interface Env {
+  ANTHROPIC_API_KEY: string;
+}
 
-  const promptKey =
-    typeof mode === "string" && mode
-      ? `${authMethod}${mode.charAt(0).toUpperCase()}${mode.slice(1)}`
-      : "";
-  const prompt = (prompts[promptKey] || defaultPrompt)
-    .replaceAll("{{TZ}}", timezone || "America/Los_Angeles")
-    .replaceAll("{{TODAY}}", today || new Date().toISOString().slice(0, 10));
-  console.log("mode:", mode, "authMethod:", authMethod);
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    if (req.method !== "POST") {
+      return json({ error: "Method not allowed" }, 405);
+    }
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return json({ error: "Invalid request body" }, 400);
+    }
+    const { photo, mode, authMethod, timezone, today } = body ?? {};
+    if (!photo || typeof photo !== "string") {
+      return json({ error: "No photo provided" }, 400);
+    }
 
-  const openai = new OpenAI({
-    apiKey: Deno.env.get("OPENAI_API_KEY"),
-  });
+    const promptKey =
+      typeof mode === "string" && mode
+        ? `${authMethod}${mode.charAt(0).toUpperCase()}${mode.slice(1)}`
+        : "";
+    const prompt = (prompts[promptKey] || defaultPrompt)
+      .replaceAll("{{TZ}}", timezone || "America/Los_Angeles")
+      .replaceAll("{{TODAY}}", today || new Date().toISOString().slice(0, 10));
+    console.log("mode:", mode, "authMethod:", authMethod);
 
-  try {
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o",
-      max_tokens: 4096,
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "text", text: prompt },
+    let content: string | undefined;
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": env.ANTHROPIC_API_KEY,
+          "anthropic-version": "2023-06-01",
+        },
+        body: JSON.stringify({
+          model: "claude-sonnet-5-5",
+          max_tokens: 4096,
+          messages: [
             {
-              type: "image_url",
-              image_url: { url: "data:image/jpeg;base64," + photo },
+              role: "user",
+              content: [
+                {
+                  type: "image",
+                  source: {
+                    type: "base64",
+                    media_type: "image/jpeg",
+                    data: photo,
+                  },
+                },
+                { type: "text", text: prompt },
+              ],
             },
           ],
-        },
-      ],
-    });
-    const content = response?.choices[0]?.message?.content;
+        }),
+      });
+      if (!res.ok) {
+        console.error("anthropic error: ", res.status, await res.text());
+        return json({ error: "Couldn't process the image. Try again." }, 502);
+      }
+      const data = (await res.json()) as any;
+      content = data?.content?.find((b: any) => b.type === "text")?.text;
+    } catch (error) {
+      console.error("anthropic error: ", error);
+      return json({ error: "Couldn't process the image. Try again." }, 502);
+    }
+
     if (!content) {
       return json({ error: "The model returned nothing" }, 502);
     }
     try {
       return json(extractJson(content));
     } catch (parseError) {
-      console.error("openai parse error: ", parseError);
+      console.error("parse error: ", parseError);
       return json({ error: "Couldn't read that card. Try again." }, 422);
     }
-  } catch (error) {
-    console.error("openai error: ", error);
-    return json({ error: "Couldn't process the image. Try again." }, 502);
-  }
-});
+  },
+};

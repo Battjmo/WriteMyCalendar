@@ -1,9 +1,10 @@
 import type { Mode } from "@/components/context/modeContext";
 import type { AuthMethod } from "@/utils/authUtils";
 
-// To point at a different Supabase project, change this URL.
+// The Cloudflare Worker in worker/. After `npm run worker`, set this to the
+// workers.dev URL that wrangler prints.
 const PROCESS_IMAGE_URL =
-  "https://blyytczjahuqsmlfkdpc.supabase.co/functions/v1/processImage";
+  "https://writemycalendar-process-image.nhbattjes.workers.dev";
 const TIMEOUT_MS = 60_000;
 
 /** An error whose message is safe to show to the user. */
@@ -16,9 +17,8 @@ function localDate() {
 }
 
 /**
- * Sends the photo to the edge function (and thence OpenAI) and returns the
- * parsed JSON. Plain fetch rather than supabase-js, since the latter doesn't
- * work from an iPhone over LAN.
+ * Sends the photo to the Worker (and thence Claude) and returns the
+ * parsed JSON.
  */
 export async function processImage(
   photoBase64: string,
@@ -32,7 +32,6 @@ export async function processImage(
       method: "POST",
       headers: {
         "Content-Type": "application/json; charset=UTF-8",
-        Authorization: `Bearer ${process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY}`,
       },
       body: JSON.stringify({
         photo: photoBase64,

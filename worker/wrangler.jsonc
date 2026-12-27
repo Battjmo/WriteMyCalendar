@@ -1,0 +1,8 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "writemycalendar-process-image",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01"
+  // Secret (not stored here): ANTHROPIC_API_KEY — set with `npx wrangler secret put ANTHROPIC_API_KEY`
+  // For local dev, put it in worker/.dev.vars
+}
