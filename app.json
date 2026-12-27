@@ -10,7 +10,10 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.bacheeze.writemycalendar",
-      "infoPlist": { "ITSAppUsesNonExemptEncryption": false },
+      "appleTeamId": "W4JUCP2X73",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      },
       "googleServicesFile": "./client_270439132368-f7pvhr8e4hi7e5i9ef8oh2ji6rrofic5.apps.googleusercontent.com.plist"
     },
     "android": {
@@ -18,7 +21,9 @@
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "permissions": ["android.permission.CAMERA"],
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
       "package": "com.bacheeze.writemycalendar"
     },
     "web": {
@@ -35,7 +40,9 @@
           "recordAudioAndroid": false
         }
       ],
-      ["@react-native-google-signin/google-signin"],
+      [
+        "@react-native-google-signin/google-signin"
+      ],
       "expo-apple-authentication",
       [
         "expo-calendar",
@@ -50,7 +57,10 @@
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"
         }
-      ]
+      ],
+      "expo-font",
+      "expo-status-bar",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true
