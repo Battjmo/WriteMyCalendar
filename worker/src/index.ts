@@ -1,3 +1,5 @@
+import { verifyIdentity, type AuthEnv } from "./auth";
+
 // Placeholders filled in per request: {{TZ}} (IANA timezone) and {{TODAY}} (YYYY-MM-DD, the user's local date).
 const CALENDAR_CONTEXT =
   "Today's date is {{TODAY}}. If the date on the card has no year, use the year that puts it closest to today. ";
@@ -28,8 +30,9 @@ function extractJson(content: string) {
   return JSON.parse((fenced ? fenced[1] : content).trim());
 }
 
-interface Env {
+interface Env extends AuthEnv {
   ANTHROPIC_API_KEY: string;
+  LIMITER: { limit(options: { key: string }): Promise<{ success: boolean }> };
 }
 
 export default {
@@ -37,6 +40,15 @@ export default {
     if (req.method !== "POST") {
       return json({ error: "Method not allowed" }, 405);
     }
+    const user = await verifyIdentity(req, env);
+    if (!user) {
+      return json({ error: "Please sign in again." }, 401);
+    }
+    const { success } = await env.LIMITER.limit({ key: user });
+    if (!success) {
+      return json({ error: "Too many scans. Wait a minute and try again." }, 429);
+    }
+
     let body: any;
     try {
       body = await req.json();

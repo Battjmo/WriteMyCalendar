@@ -1,5 +1,5 @@
 import type { Mode } from "@/components/context/modeContext";
-import type { AuthMethod } from "@/utils/authUtils";
+import { getIdentityToken, type AuthMethod } from "@/utils/authUtils";
 
 // The Cloudflare Worker in worker/. After `npm run worker`, set this to the
 // workers.dev URL that wrangler prints.
@@ -25,6 +25,10 @@ export async function processImage(
   mode: Mode,
   authMethod: AuthMethod
 ): Promise<unknown> {
+  const idToken = await getIdentityToken(authMethod);
+  if (!idToken) {
+    throw new ScanError("Please sign out and sign in again.");
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
@@ -32,6 +36,7 @@ export async function processImage(
       method: "POST",
       headers: {
         "Content-Type": "application/json; charset=UTF-8",
+        Authorization: `Bearer ${idToken}`,
       },
       body: JSON.stringify({
         photo: photoBase64,
